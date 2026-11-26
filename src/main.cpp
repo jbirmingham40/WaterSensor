@@ -52,7 +52,7 @@
 // well under the 8s watchdog, or it reboots the sensor mid-retry.
 #define SENSOR_FRAME_TIMEOUT_MS 250
 #define MESSAGE_ATTEMPTS 3
-#define INITIAL_RETRY_DELAY_MS 100
+#define INITIAL_RETRY_DELAY_MS 200
 
 RFM69 radio;
 
@@ -63,6 +63,17 @@ struct PayloadStruct {
 PayloadStruct payload;
 
 SoftwareSerial sensorSerial(TX_PIN, RX_PIN);  // RX, TX
+
+// After a watchdog reset, WDRF stays set in MCUSR and forces the WDT back on
+// (at ~16 ms) after every later reset, which kills the bootloader mid-upload.
+// Clear it and disable the WDT before setup() runs; setup() re-enables it.
+uint8_t resetFlags __attribute__((section(".noinit")));
+void clearWdtAtBoot() __attribute__((naked, used, section(".init3")));
+void clearWdtAtBoot() {
+  resetFlags = MCUSR;
+  MCUSR = 0;
+  wdt_disable();
+}
 
 // Forward declarations (the Arduino IDE generated these automatically for .ino files)
 bool initRadio();
